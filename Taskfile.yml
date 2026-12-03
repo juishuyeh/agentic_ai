@@ -1,0 +1,9 @@
+# Taskfile.yml
+version: '3'
+tasks:
+  dev:
+    deps: [langgraph, proxy]
+  langgraph:
+    cmd: uv run langgraph dev --host 0.0.0.0 --port 2024 --no-browser
+  proxy:
+    cmd: uv run uvicorn langgraph_proxy:app --host 0.0.0.0 --port 9998
