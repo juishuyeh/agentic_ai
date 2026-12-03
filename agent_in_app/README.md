@@ -15,6 +15,51 @@
 - 整個流程的狀態（目前停在哪個節點、重試了幾次、走過哪些節點）是可以轉成 JSON 的 dict，
   所以隨時可以存檔，之後再從同一個地方繼續。
 
+## 互動範例：報表設定精靈（`wizard/`）
+
+用 PySide6 做的 GUI，照上面的做法分層。報表有四個設定：格式、合計列（只有 markdown 才有）、小數位數、標題。確認後把內建的示範資料寫成 csv、markdown 或 json。
+
+操作方式是**一句話變草案**：
+
+1. 第一步用一句話描述要的報表，例如「給主管看的 Q3 季報，金額取兩位，最後加總」。也可以留空。
+2. LLM 把這句話抽成草案（JSON）。每個欄位各自經過 ops 驗證：合法的寫進設定，不合法的略過並在訊息區說明。
+3. 流程圖只問草案缺的欄位。描述夠完整的話，會直接跳到確認頁。
+4. 確認頁有三個按鈕：寫出、修改（挑一項重答）、取消（清空重來）。確認頁只收按鈕，不經 LLM 解讀。
+
+LLM 只做兩件事：把描述抽成草案、把「用說的」回答對到選項。問哪些題、下一步去哪、能不能寫檔，都由程式決定。
+
+```bash
+cd agent_in_app
+uv run --no-project --with pyside6-essentials python -m wizard
+```
+
+- 選擇題都能直接點選項，也能在「或用說的」打自然語言，例如「兩位就好」。
+- 「用說的」交給 LLM 對應成選項。LLM 設定放在 `wizard_config.json`（本機檔，不進版控），格式照 `wizard_config.example.json`：
+
+  ```json
+  {"llm": {"enabled": true, "base_url": "http://localhost:4000/v1", "model": "<模型名稱>",
+           "api_key_env": "LLM_API_KEY", "timeout": 20, "extra_body": {}}}
+  ```
+
+  金鑰不寫進設定檔，`api_key_env` 只寫金鑰放在哪個環境變數。環境變數 `LLM_BASE_URL`、`LLM_MODEL` 有設的話會蓋過設定檔。
+  兩者都沒有時改用 `KeywordDemoLLM`：關鍵字對應，不是真的 LLM。右上角會顯示目前用的是哪一個。
+- 每次問 LLM，訊息區都會印出它回了什麼、花多久；失敗時印出原因，並改成只收選項。
+- 取消勾選「用 LLM 理解我說的話」，就只收選項本身，流程照樣走得完。
+- 「儲存 job」會把設定和流程停在哪一步存成 JSON，下次「開啟 job」從同一步繼續。
+- 輸出預設寫到執行目錄下的 `wizard_out/`，可以用「輸出資料夾…」改。
+
+| 位置 | 內容 | 不能做什麼 |
+|---|---|---|
+| `wizard/core/` | `report.py` 排版規則、`ops.py` 每個動作一個函式並驗證、`job.py` 存檔 | 不 import 介面、LLM、網路套件 |
+| `wizard/flow/` | `engine.py` 引擎、`report_flow.py` 流程圖、`prompts/` prompt 檔 | 同上；節點只呼叫 ops |
+| `wizard/llm.py` | LLM 轉接層：讀設定、OpenAI 相容端點或關鍵字示範、記錄每次呼叫 | 只由 GUI 建立後注入 flow |
+| `wizard/gui/app.py` | 視窗；只呼叫 `step` 和 ops | 不直接改 job |
+| `tests/` | ops、流程（含每一步存檔再載回）、邊界、GUI（pytest-qt 真的按按鈕） | 測試不會開檔案對話框 |
+
+```bash
+uv run --no-project --with pyside6-essentials --with pytest --with pytest-qt python -m pytest -q
+```
+
 ## 檔案
 
 | 檔案 | 內容 |
@@ -50,7 +95,7 @@
 
 ```bash
 cd agent_in_app
-uv run --no-project --with pytest python -m pytest -q   # 6 passed
+uv run --no-project --with pytest python -m pytest -q test_flow_min.py   # 6 passed
 python miniflow.py                                     # 逐步印出示範對話
 ```
 

@@ -1,0 +1,10 @@
+{
+  "llm": {
+    "enabled": true,
+    "base_url": "http://localhost:4000/v1",
+    "model": "<模型名稱>",
+    "api_key_env": "LLM_API_KEY",
+    "timeout": 20,
+    "extra_body": {}
+  }
+}

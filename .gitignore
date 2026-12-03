@@ -221,3 +221,6 @@ uv.lock
 .DS_Store
 
 settings.json
+# agent_in_app 精靈的輸出
+wizard_out/
+agent_in_app/wizard_config.json
