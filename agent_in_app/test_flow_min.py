@@ -24,7 +24,8 @@ g = (Graph()
                parse=parse_choice, apply=lambda j, v: j.update(summary=v == "要")),
           then="confirm")
      .add(Node("confirm", ask=lambda j: Ask(f"要寫出 out.{j['fmt']} 嗎？", "confirm", ("寫出", "取消")),
-               parse=parse_choice, apply=lambda j, v: j.update(go=v == "寫出")),
+               parse=lambda a, q, llm: parse_choice(a, q, None),   # 確認只收按鈕，不經 LLM
+               apply=lambda j, v: j.update(go=v == "寫出")),
           then=(lambda j: "go" if j["go"] else "back", {"go": "build", "back": "fmt"}))
      .add(Node("build", act=lambda j: j.update(out=f"out.{j['fmt']}")), then=END)  # 有副作用：前面一定是 confirm
      .compile())
